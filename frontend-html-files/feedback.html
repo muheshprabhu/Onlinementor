@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Feedback | Online Mentorship</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #eef2f7;
+            margin: 0; padding: 0;
+        }
+        header {
+            background-color: #2563eb;
+            color: white;
+            padding: 16px 20px;
+            text-align: center;
+            font-size: 2em;
+            font-weight: bold;
+        }
+        main {
+            max-width: 700px;
+            margin: 30px auto;
+            background: white;
+            padding: 25px 20px;
+            border-radius: 8px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.1);
+        }
+        h2 {
+            color: #2563eb;
+            margin-top: 0;
+            text-align: center;
+        }
+        #feedbackList {
+            margin-top: 20px;
+            border-top: 1px solid #ccc;
+            padding-top: 20px;
+        }
+        .feedback-item {
+            border-bottom: 1px solid #eee;
+            padding: 12px 0;
+        }
+        .feedback-item:last-child {
+            border-bottom: none;
+        }
+        .feedback-item strong {
+            color: #2563eb;
+        }
+        form {
+            margin-top: 25px;
+            display: flex;
+            flex-direction: column;
+        }
+        label {
+            font-weight: 600;
+            margin-top: 12px;
+        }
+        textarea {
+            padding: 10px;
+            border-radius: 7px;
+            border: 1px solid #cbd5e1;
+            resize: vertical;
+            min-height: 80px;
+            margin-top: 6px;
+            font-size: 15px;
+        }
+        input[type="number"] {
+            margin-top: 6px;
+            width: 70px;
+            padding: 8px;
+            border-radius: 7px;
+            border: 1px solid #cbd5e1;
+            font-size: 15px;
+        }
+        button {
+            margin-top: 18px;
+            align-self: flex-start;
+            padding: 10px 20px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        #message {
+            margin-top: 16px;
+            font-size: 16px;
+            color: #e53e3e;
+            text-align: center;
+        }
+        #logoutBtn {
+            display: none;
+            background-color: #e53e3e;
+            color: white;
+            padding: 12px 24px;
+            margin: 20px auto 0 auto;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 16px;
+            display: block;
+            max-width: 150px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+<header>Mentor Feedback</header>
+<main>
+    <h2>Feedback from Learners</h2>
+    <div id="feedbackList">Loading feedback...</div>
+    
+    <h2>Submit New Feedback</h2>
+    <form id="feedbackForm">
+        <label for="rating">Rating (1-5):</label>
+        <input type="number" id="rating" name="rating" min="1" max="5" required />
+        <label for="comments">Comments:</label>
+        <textarea id="comments" name="comments" required placeholder="Your feedback here..."></textarea>
+        <button type="submit">Submit Feedback</button>
+    </form>
+    <div id="message"></div>
+    <button id="logoutBtn">Logout</button>
+</main>
+<script>
+    async function fetchFeedback() {
+        const list = document.getElementById('feedbackList');
+        try {
+            const res = await fetch('/api/feedback-list');  // Adjust API endpoint as needed
+            if (!res.ok) throw new Error('Failed to load feedback');
+            const data = await res.json();
+            if (!data.success) throw new Error(data.message || 'Failed to load feedback');
+
+            if(data.feedback && data.feedback.length > 0) {
+                list.innerHTML = data.feedback.map(f => `
+                    <div class="feedback-item">
+                        <strong>Rating:</strong> ${f.rating} / 5<br/>
+                        <strong>Comments:</strong> <br/>${f.comments}
+                    </div>
+                `).join('');
+            } else {
+                list.textContent = 'No feedback available yet.';
+            }
+        } catch (error) {
+            list.textContent = error.message;
+        }
+    }
+
+    document.getElementById('feedbackForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const rating = document.getElementById('rating').value;
+        const comments = document.getElementById('comments').value;
+        const messageElem = document.getElementById('message');
+        messageElem.textContent = '';
+        try {
+            const res = await fetch('/api/feedback', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({rating, comments})
+            });
+            const data = await res.json();
+            if(data.success) {
+                messageElem.style.color = 'green';
+                messageElem.textContent = 'Feedback submitted successfully.';
+                fetchFeedback();
+                e.target.reset();
+            } else {
+                messageElem.style.color = '#e53e3e';
+                messageElem.textContent = data.message || 'Failed to submit feedback.';
+            }
+        } catch (error) {
+            messageElem.style.color = '#e53e3e';
+            messageElem.textContent = 'Error submitting feedback.';
+        }
+    });
+
+    const logoutBtn = document.getElementById('logoutBtn');
+    logoutBtn.addEventListener('click', async () => {
+        await fetch('/api/logout', {method: 'POST'});
+        window.location.href = 'index.html';
+    });
+
+    // Show logout button if user authenticated
+    fetch('/api/check_auth')
+        .then(res => res.json())
+        .then(data => {
+            if(data.logged_in) {
+                logoutBtn.style.display = 'block';
+            }
+        });
+
+    fetchFeedback();
+</script>
+</body>
+</html>

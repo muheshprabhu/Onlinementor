@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Learner Dashboard | Online Mentorship</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background-color: #eef2f7;
+        margin: 0; padding: 0;
+    }
+    header {
+        background-color: #2563eb;
+        color: white;
+        padding: 18px 20px;
+        text-align: center;
+        font-size: 2em;
+        font-weight: bold;
+    }
+    main {
+        max-width: 900px;
+        margin: 30px auto;
+        background: white;
+        padding: 30px 25px;
+        border-radius: 10px;
+        box-shadow: 0 3px 12px rgba(0,0,0,0.1);
+    }
+    h2 {
+        color: #2563eb;
+        margin-top: 0;
+        margin-bottom: 20px;
+    }
+    #sessionsList, #coursesList {
+        margin-bottom: 30px;
+    }
+    ul {
+        list-style: none;
+        padding-left: 0;
+    }
+    li {
+        padding: 12px 8px;
+        border-bottom: 1px solid #ddd;
+        cursor: pointer;
+    }
+    li:hover {
+        background-color: #f0f6ff;
+    }
+    #logoutBtn {
+        display: none;
+        background-color: #e53e3e;
+        color: white;
+        padding: 12px 24px;
+        margin: 20px auto 0 auto;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 16px;
+        display: block;
+        max-width: 150px;
+        text-align: center;
+    }
+</style>
+</head>
+<body>
+<header>Learner Dashboard</header>
+<main>
+    <section>
+        <h2>Your Sessions</h2>
+        <div id="sessionsList">Loading sessions...</div>
+    </section>
+    <section>
+        <h2>Your Courses</h2>
+        <div id="coursesList">Loading courses...</div>
+    </section>
+    <button id="logoutBtn">Logout</button>
+</main>
+<script>
+    async function loadSessions() {
+        const listElem = document.getElementById('sessionsList');
+        try {
+            const res = await fetch('/api/learner-sessions');
+            if (!res.ok) throw new Error('Failed to load sessions');
+            const data = await res.json();
+            if (!data.success) throw new Error(data.message || 'No sessions found');
+            if (data.sessions.length > 0) {
+                const ul = document.createElement('ul');
+                data.sessions.forEach(session => {
+                    const li = document.createElement('li');
+                    li.textContent = `${session.title} - ${session.date}`;
+                    li.addEventListener('click', () => {
+                        window.location.href = `watch.html?sessionId=${session.id}`;
+                    });
+                    ul.appendChild(li);
+                });
+                listElem.textContent = '';
+                listElem.appendChild(ul);
+            } else {
+                listElem.textContent = 'No sessions found.';
+            }
+        } catch (err) {
+            listElem.textContent = err.message;
+        }
+    }
+
+    async function loadCourses() {
+        const listElem = document.getElementById('coursesList');
+        try {
+            const res = await fetch('/api/learner-courses');
+            if (!res.ok) throw new Error('Failed to load courses');
+            const data = await res.json();
+            if (!data.success) throw new Error(data.message || 'No courses found');
+            if (data.courses.length > 0) {
+                const ul = document.createElement('ul');
+                data.courses.forEach(course => {
+                    const li = document.createElement('li');
+                    li.textContent = course.name;
+                    ul.appendChild(li);
+                });
+                listElem.textContent = '';
+                listElem.appendChild(ul);
+            } else {
+                listElem.textContent = 'No courses found.';
+            }
+        } catch (err) {
+            listElem.textContent = err.message;
+        }
+    }
+
+    const logoutBtn = document.getElementById('logoutBtn');
+    logoutBtn.addEventListener('click', async () => {
+        await fetch('/api/logout', { method: 'POST' });
+        window.location.href = 'index.html';
+    });
+
+    // Show logout button only if user logged in
+    fetch('/api/check_auth')
+        .then(response => response.json())
+        .then(data => {
+            if(data.logged_in) {
+                logoutBtn.style.display = 'block';
+            } else {
+                window.location.href = 'login.html';
+            }
+        });
+
+    loadSessions();
+    loadCourses();
+</script>
+</body>
+</html>

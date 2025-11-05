@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Upload Video | Online Mentorship</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background-color: #eef2f7;
+        margin: 0;
+        padding: 0;
+    }
+    header {
+        background-color: #2563eb;
+        color: white;
+        padding: 20px;
+        text-align: center;
+        font-size: 2em;
+        font-weight: bold;
+    }
+    main {
+        max-width: 600px;
+        margin: 30px auto;
+        background: white;
+        padding: 30px;
+        border-radius: 10px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+    form {
+        display: flex;
+        flex-direction: column;
+    }
+    label {
+        margin-top: 15px;
+        font-weight: 600;
+    }
+    input[type="file"], select {
+        margin-top: 8px;
+        padding: 10px;
+        border-radius: 7px;
+        border: 1px solid #cbd5e1;
+        background-color: #f8fafc;
+        font-size: 15px;
+    }
+    button {
+        margin-top: 25px;
+        background-color: #2563eb;
+        color: white;
+        padding: 12px;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 16px;
+        cursor: pointer;
+    }
+    button:disabled {
+        background-color: #819acb;
+        cursor: not-allowed;
+    }
+    #message {
+        margin-top: 18px;
+        font-size: 16px;
+        color: #e53e3e;
+        text-align: center;
+    }
+    #logoutBtn {
+        display: none;
+        background-color: #e53e3e;
+        color: white;
+        padding: 12px 24px;
+        margin: 20px auto 0 auto;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 16px;
+        max-width: 150px;
+        text-align: center;
+        display: block;
+    }
+</style>
+</head>
+<body>
+<header>Upload Video</header>
+<main>
+    <form id="uploadForm">
+        <label for="session">Select Session</label>
+        <select id="session" name="session" required>
+            <option value="">Loading sessions...</option>
+        </select>
+
+        <label for="videoFile">Choose Video File</label>
+        <input type="file" id="videoFile" name="videoFile" accept="video/*" required />
+
+        <button type="submit" id="uploadBtn">Upload Video</button>
+    </form>
+    <div id="message"></div>
+    <button id="logoutBtn">Logout</button>
+</main>
+<script>
+    const uploadForm = document.getElementById('uploadForm');
+    const sessionSelect = document.getElementById('session');
+    const messageElem = document.getElementById('message');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+
+    async function loadSessions() {
+        try {
+            const res = await fetch('/api/mentor-sessions');
+            if (!res.ok) throw new Error('Failed to load sessions');
+            const data = await res.json();
+            if (!data.success || data.sessions.length === 0) {
+                sessionSelect.innerHTML = '<option value="">No sessions available</option>';
+                return;
+            }
+            sessionSelect.innerHTML = '<option value="">Select a session</option>';
+            data.sessions.forEach(session => {
+                const option = document.createElement('option');
+                option.value = session.id;
+                option.textContent = `${session.title} - ${session.date}`;
+                sessionSelect.appendChild(option);
+            });
+        } catch (error) {
+            sessionSelect.innerHTML = `<option value="">Error loading sessions</option>`;
+        }
+    }
+
+    uploadForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        messageElem.textContent = '';
+        uploadBtn.disabled = true;
+
+        const formData = new FormData();
+        formData.append('sessionId', sessionSelect.value);
+        formData.append('videoFile', document.getElementById('videoFile').files[0]);
+
+        try {
+            const res = await fetch('/api/upload-video', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+            if (data.success) {
+                messageElem.style.color = 'green';
+                messageElem.textContent = 'Video uploaded successfully.';
+                uploadForm.reset();
+            } else {
+                messageElem.style.color = '#e53e3e';
+                messageElem.textContent = data.message || 'Upload failed.';
+            }
+        } catch (error) {
+            messageElem.style.color = '#e53e3e';
+            messageElem.textContent = 'Error uploading video.';
+        } finally {
+            uploadBtn.disabled = false;
+        }
+    });
+
+    logoutBtn.addEventListener('click', async () => {
+        await fetch('/api/logout', {method: 'POST'});
+        window.location.href = 'index.html';
+    });
+
+    // Show logout button only if logged in
+    fetch('/api/check_auth')
+        .then(res => res.json())
+        .then(data => {
+            if (data.logged_in) {
+                logoutBtn.style.display = 'block';
+            } else {
+                window.location.href = 'login.html';
+            }
+        });
+
+    loadSessions();
+</script>
+</body>
+</html>
